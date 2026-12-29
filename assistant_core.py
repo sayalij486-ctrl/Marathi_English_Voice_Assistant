@@ -2,9 +2,11 @@
 import sqlite3
 import re
 import os
+import time
 from pathlib import Path
 from datetime import datetime, date, timedelta
 
+import streamlit as st
 from dotenv import load_dotenv
 from google import genai
 
@@ -17,6 +19,14 @@ DB_PATH = BASE_DIR / "data" / "bol_data.db"
 load_dotenv(BASE_DIR / ".env")
 
 API_KEY = os.getenv("GEMINI_API_KEY")
+
+# Streamlit Cloud Secrets support
+try:
+    if not API_KEY:
+        API_KEY = st.secrets.get("GEMINI_API_KEY", None)
+except Exception:
+    pass
+
 MODEL = "gemini-3.5-flash-lite"
 
 
@@ -120,12 +130,11 @@ def list_notes():
 
 def add_expense(amount, category, description):
     with connect() as c:
-        c.execute(
-            """INSERT INTO expenses
+        c.execute("""
+            INSERT INTO expenses
             (amount,category,description,created_at)
-            VALUES(?,?,?,?)""",
-            (amount, category, description, now())
-        )
+            VALUES(?,?,?,?)
+        """, (amount, category, description, now()))
 
 
 def list_expenses():
@@ -166,53 +175,91 @@ def ask_gemini(question):
     if not API_KEY:
         return (
             "Gemini API Key सापडली नाही. "
-            "Project folder मधील .env फाइल तपास."
+            "Streamlit Cloud Secrets किंवा local .env तपास."
         )
 
-    try:
-        client = genai.Client(api_key=API_KEY)
+    prompt = f"""
+You are SAYUDA AI, an intelligent and friendly personal AI assistant.
 
-        prompt = f"""
-You are SAYUDA AI, a friendly and intelligent personal AI assistant.
-
-Instructions:
-- Answer general questions on any topic.
-- Understand Marathi, English and Roman Marathi.
-- Reply in the same language used by the user.
-- Explain things in simple, clear language.
-- Help with studies, coding, career, technology,
-  writing, ideas and everyday questions.
-- Be friendly, useful and conversational.
-- Do not say that you only understand fixed commands.
-- If you do not know something, be honest.
+Your instructions:
+1. Answer questions on any general topic.
+2. Understand Marathi, Hindi, English and Roman Marathi.
+3. Reply in the same language used by the user.
+4. Explain difficult topics in simple words.
+5. Help with studies, coding, career, technology,
+   writing and everyday questions.
+6. Give useful examples when needed.
+7. Be friendly, natural and conversational.
+8. Never pretend to know something you do not know.
 
 User question:
 {question}
 """
 
-        response = client.models.generate_content(
-            model=MODEL,
-            contents=prompt
-        )
+    try:
+        client = genai.Client(api_key=API_KEY)
 
-        if response.text:
-            return response.text.strip()
+        # Retry temporary server errors
+        for attempt in range(3):
+            try:
+                response = client.models.generate_content(
+                    model=MODEL,
+                    contents=prompt
+                )
 
-        return "मला उत्तर मिळालं नाही. पुन्हा एकदा विचारशील का?"
+                answer = getattr(response, "text", None)
 
-    except Exception as exc:
-        error = str(exc)
+                if answer:
+                    return answer.strip()
 
-        if "429" in error:
-            return "AI ची Free usage limit सध्या संपली असू शकते. थोड्या वेळाने पुन्हा प्रयत्न कर."
+                return "मला उत्तर मिळालं नाही. पुन्हा विचारशील का?"
 
-        if "403" in error or "401" in error:
-            return "API Key किंवा API access मध्ये समस्या आहे. .env आणि AI Studio तपास."
+            except Exception as exc:
+                error = str(exc)
+                error_lower = error.lower()
 
-        if "404" in error:
-            return "AI Model उपलब्ध नाही. Model configuration तपासावी लागेल."
+                temporary_error = (
+                    "503" in error
+                    or "unavailable" in error_lower
+                    or "high demand" in error_lower
+                    or "429" in error
+                )
 
-        return f"AI connection मध्ये समस्या आली: {error[:400]}"
+                if temporary_error and attempt < 2:
+                    time.sleep(2 ** (attempt + 1))
+                    continue
+
+                if "429" in error:
+                    return (
+                        "Gemini ची Free API usage limit सध्या "
+                        "संपली असू शकते. थोड्या वेळाने पुन्हा प्रयत्न कर."
+                    )
+
+                if "503" in error or "high demand" in error_lower:
+                    return (
+                        "Gemini server वर सध्या जास्त load आहे. "
+                        "थोड्या वेळाने पुन्हा प्रश्न विचार."
+                    )
+
+                if "403" in error or "401" in error:
+                    return (
+                        "API Key किंवा API permission मध्ये समस्या आहे. "
+                        "Google AI Studio आणि Streamlit Secrets तपास."
+                    )
+
+                if "404" in error:
+                    return (
+                        "सध्या निवडलेला Gemini model उपलब्ध नाही. "
+                        "Model configuration तपासावी लागेल."
+                    )
+
+                return (
+                    "AI connection मध्ये समस्या आली. "
+                    "API settings आणि Internet connection तपास."
+                )
+
+    except Exception:
+        return "SAYUDA AI ला connect करता आलं नाही. पुन्हा प्रयत्न कर."
 
 
 # ---------------- COMMAND DETECTION ----------------
@@ -296,7 +343,6 @@ def parse_and_execute(command):
                 break
 
         add_expense(amount, category, desc or category)
-
         return f"₹{amount:g} expense successfully saved! ✨"
 
     # Save note
@@ -344,10 +390,14 @@ def parse_and_execute(command):
                 due = str(date.today())
 
             add_task(title, due)
-
             return f"Task successfully added: {title} ✨"
 
         return "कुठलं task add करायचं ते सांग."
 
-    # General AI answer for everything else
+    # General AI answer
     return ask_gemini(raw)
+
+
+# ---------------- INITIALIZE DATABASE ----------------
+
+init_db()
