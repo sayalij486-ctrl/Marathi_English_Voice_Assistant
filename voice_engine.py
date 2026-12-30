@@ -1,3 +1,4 @@
+
 from io import BytesIO
 import subprocess
 
@@ -7,7 +8,6 @@ def transcribe_audio(audio_bytes, language="mr-IN"):
         import speech_recognition as sr
         import imageio_ffmpeg
 
-        # Convert browser audio into standard WAV
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
 
         if hasattr(audio_bytes, "read"):
@@ -34,12 +34,12 @@ def transcribe_audio(audio_bytes, language="mr-IN"):
         with sr.AudioFile(BytesIO(result.stdout)) as source:
             audio = recognizer.record(source)
 
-        text = recognizer.recognize_google(
+        recognized_text = recognizer.recognize_google(
             audio,
             language=language
         )
 
-        return text, None
+        return recognized_text, None
 
     except Exception as exc:
         return None, (
@@ -48,18 +48,31 @@ def transcribe_audio(audio_bytes, language="mr-IN"):
         )
 
 
-def speak_text(text):
+def speak_text(text, language="Marathi"):
     try:
         from gtts import gTTS
         import streamlit as st
 
+        language_codes = {
+            "Marathi": "mr",
+            "English": "en",
+            "Hindi": "hi",
+            "mr": "mr",
+            "en": "en",
+            "hi": "hi"
+        }
+
+        selected_language = language_codes.get(language, "mr")
+
         audio = BytesIO()
 
-        gTTS(
-            text=text,
-            lang="mr"
-        ).write_to_fp(audio)
+        tts = gTTS(
+            text=str(text),
+            lang=selected_language,
+            slow=False
+        )
 
+        tts.write_to_fp(audio)
         audio.seek(0)
 
         st.audio(
@@ -67,7 +80,7 @@ def speak_text(text):
             format="audio/mp3"
         )
 
-    except Exception:
+    except Exception as exc:
         st.warning(
-            "Voice playback उपलब्ध नाही. Text response खाली दिले आहे."
+            f"Voice playback उपलब्ध नाही. Text response खाली दिले आहे. Details: {exc}"
         )

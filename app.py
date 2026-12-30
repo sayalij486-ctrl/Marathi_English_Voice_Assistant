@@ -617,7 +617,10 @@ if selected_page == "AI Chat":
                 "▶ PLAY RESPONSE",
                 key="play_latest_response"
             ):
-                speak_text(st.session_state.latest_response)
+                speak_text(
+    st.session_state.latest_response,
+    st.session_state.voice_language
+)
 
     else:
 
