@@ -55,7 +55,7 @@ for key, value in defaults.items():
 
 
 # ==================================================
-# BLACK GOLD DESIGN
+# PREMIUM BLACK & GOLD DESIGN
 # ==================================================
 
 st.markdown("""
@@ -81,10 +81,13 @@ html, body, [class*="css"] {
     color: #F5F5F5;
 }
 
-.block-container {
+/* FIXED TOP SPACING */
+
+.main .block-container {
     max-width: 1150px;
-    padding-top: 1.4rem;
-    padding-bottom: 5rem;
+    padding-top: 3.5rem !important;
+    padding-bottom: 5rem !important;
+    overflow: visible !important;
 }
 
 [data-testid="stSidebar"] {
@@ -113,10 +116,42 @@ html, body, [class*="css"] {
     margin-top: 4px;
 }
 
+.logo-caption {
+    text-align: center;
+    color: #D4AF37;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    margin: 8px 0 18px;
+}
+
+/* MAIN HEADING FIX */
+
+.main-brand {
+    display: block;
+    font-size: 36px;
+    font-weight: 800;
+    color: #F5D76E;
+    letter-spacing: 1px;
+    line-height: 1.5;
+    padding-top: 8px;
+    padding-bottom: 5px;
+    overflow: visible;
+    white-space: normal;
+}
+
+.main-brand span {
+    color: white;
+}
+
 .top-header {
+    display: block;
+    width: 100%;
     border-bottom: 1px solid #302719;
-    padding-bottom: 16px;
+    padding-top: 10px;
+    padding-bottom: 18px;
     margin-bottom: 28px;
+    overflow: visible;
 }
 
 .ready-status {
@@ -135,14 +170,6 @@ html, body, [class*="css"] {
     font-size: 17px;
     font-weight: 800;
     margin-bottom: 13px;
-}
-
-.voice-panel {
-    background: linear-gradient(145deg, #19160F, #111111);
-    border: 1px solid #51421E;
-    border-radius: 15px;
-    padding: 16px;
-    margin-bottom: 25px;
 }
 
 .latest-heading {
@@ -292,7 +319,10 @@ def process_message(message):
 
     try:
         with st.spinner("SAYUDA is thinking..."):
-            answer = parse_and_execute(message)
+            answer = parse_and_execute(
+                message,
+                chat_history=st.session_state.chat_history
+            )
 
     except Exception as exc:
         answer = f"Something went wrong: {exc}"
@@ -309,7 +339,10 @@ def process_message(message):
         "content": answer
     })
 
-    # Always keep the newest question and answer together
+    st.session_state.chat_history = (
+        st.session_state.chat_history[-20:]
+    )
+
     st.session_state.latest_turn = {
         "question": message,
         "answer": answer
@@ -325,9 +358,15 @@ def process_message(message):
 
 with st.sidebar:
 
+    st.image(
+        "sayuda_logo.png",
+        use_container_width=True
+    )
+
     st.markdown("""
-    <div class="brand">◈ SAYUDA <span>AI</span></div>
-    <div class="brand-sub">PERSONAL INTELLIGENCE</div>
+    <div class="logo-caption">
+        PREMIUM PERSONAL AI
+    </div>
     """, unsafe_allow_html=True)
 
     st.divider()
@@ -393,7 +432,9 @@ with left:
 
     st.markdown("""
     <div class="top-header">
-        <div class="brand">◈ SAYUDA <span>AI</span></div>
+        <div class="main-brand">
+            ✦ SAYUDA AI
+        </div>
         <div style="color:#999;font-size:12px">
             Your intelligent personal assistant
         </div>
@@ -403,7 +444,7 @@ with left:
 with right:
 
     st.markdown("""
-    <div style="text-align:right;padding-top:12px">
+    <div style="text-align:right;padding-top:22px">
         <span class="ready-status">● READY</span>
     </div>
     """, unsafe_allow_html=True)
@@ -414,8 +455,6 @@ with right:
 # ==================================================
 
 if selected_page == "AI Chat":
-
-    # Welcome screen
 
     if not st.session_state.latest_turn:
 
@@ -463,10 +502,6 @@ if selected_page == "AI Chat":
             </div>
             """, unsafe_allow_html=True)
 
-    # --------------------------------------------------
-    # VOICE ASSISTANT - ALWAYS ABOVE LATEST CONVERSATION
-    # --------------------------------------------------
-
     st.markdown(
         '<div class="section-heading">🎙 Voice Assistant</div>',
         unsafe_allow_html=True
@@ -495,7 +530,9 @@ if selected_page == "AI Chat":
 
         if audio and audio.get("bytes"):
 
-            st.caption("Recording received. Press send to get your answer.")
+            st.caption(
+                "Recording received. Press send to get your answer."
+            )
 
             if st.button(
                 "✦ SEND VOICE MESSAGE",
@@ -518,40 +555,28 @@ if selected_page == "AI Chat":
                         )
 
                     if error:
-
                         st.session_state.voice_error = str(error)
 
                     elif recognized and recognized.strip():
-
                         process_message(recognized)
 
                     else:
-
                         st.session_state.voice_error = (
                             "आवाज ओळखता आला नाही. पुन्हा प्रयत्न कर."
                         )
 
                 except Exception as exc:
-
                     st.session_state.voice_error = str(exc)
 
-                # Reset microphone for next recording
                 st.session_state.voice_widget_version += 1
-
                 st.rerun()
 
     except Exception as exc:
-
         st.error(f"Microphone unavailable: {exc}")
 
     if st.session_state.voice_error:
-
         st.error(st.session_state.voice_error)
         st.session_state.voice_error = None
-
-    # --------------------------------------------------
-    # LATEST CONVERSATION - DIRECTLY BELOW MICROPHONE
-    # --------------------------------------------------
 
     st.markdown(
         '<div id="latest-conversation" class="latest-heading">'
@@ -571,7 +596,8 @@ if selected_page == "AI Chat":
             """, unsafe_allow_html=True)
 
             st.markdown(
-                f'<div class="chat-text">{html.escape(latest["question"])}</div>',
+                f'<div class="chat-text">'
+                f'{html.escape(latest["question"])}</div>',
                 unsafe_allow_html=True
             )
 
@@ -583,7 +609,6 @@ if selected_page == "AI Chat":
 
             st.markdown(latest["answer"])
 
-        # Auto-scroll to the latest question and answer
         if st.session_state.scroll_latest:
 
             components.html(
@@ -609,18 +634,17 @@ if selected_page == "AI Chat":
 
             st.session_state.scroll_latest = False
 
-        # Listen to the latest response
-
         with st.expander("🔊 Listen to SAYUDA's answer"):
 
             if st.button(
                 "▶ PLAY RESPONSE",
                 key="play_latest_response"
             ):
+
                 speak_text(
-    st.session_state.latest_response,
-    st.session_state.voice_language
-)
+                    st.session_state.latest_response,
+                    st.session_state.voice_language
+                )
 
     else:
 
@@ -633,10 +657,6 @@ if selected_page == "AI Chat":
                 unsafe_allow_html=True
             )
 
-    # --------------------------------------------------
-    # PREVIOUS CONVERSATIONS
-    # --------------------------------------------------
-
     previous_messages = st.session_state.chat_history[:-2]
 
     if previous_messages:
@@ -646,20 +666,14 @@ if selected_page == "AI Chat":
             for message in previous_messages:
 
                 if message["role"] == "user":
-
                     st.markdown("**YOU**")
                     st.write(message["content"])
 
                 else:
-
                     st.markdown("**SAYUDA AI**")
                     st.markdown(message["content"])
 
                 st.divider()
-
-    # --------------------------------------------------
-    # CHATGPT STYLE TEXT INPUT
-    # --------------------------------------------------
 
     typed_message = st.chat_input(
         "Message SAYUDA... Ask me anything",
@@ -667,7 +681,6 @@ if selected_page == "AI Chat":
     )
 
     if typed_message:
-
         process_message(typed_message)
         st.rerun()
 
@@ -727,7 +740,6 @@ elif selected_page == "Tasks":
                     st.rerun()
 
             else:
-
                 a.success("Completed")
 
             if b.button(
@@ -848,7 +860,6 @@ elif selected_page == "Expenses":
         )
 
     else:
-
         st.info("No expenses recorded yet.")
 
 
@@ -858,6 +869,6 @@ elif selected_page == "Expenses":
 
 st.markdown("""
 <div class="footer">
-    ◈ SAYUDA AI &nbsp; | &nbsp; PREMIUM BLACK & GOLD
+    ✦ SAYUDA AI &nbsp; | &nbsp; PREMIUM BLACK & GOLD
 </div>
 """, unsafe_allow_html=True)

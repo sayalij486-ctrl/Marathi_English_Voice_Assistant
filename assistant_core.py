@@ -20,7 +20,6 @@ load_dotenv(BASE_DIR / ".env")
 
 API_KEY = os.getenv("GEMINI_API_KEY")
 
-# Streamlit Cloud Secrets support
 try:
     if not API_KEY:
         API_KEY = st.secrets.get("GEMINI_API_KEY", None)
@@ -168,15 +167,35 @@ def get_summary():
     }
 
 
-# ---------------- GEMINI AI ----------------
+# ---------------- GEMINI AI WITH MEMORY ----------------
 
-def ask_gemini(question):
+def ask_gemini(question, chat_history=None):
 
     if not API_KEY:
         return (
             "Gemini API Key सापडली नाही. "
             "Streamlit Cloud Secrets किंवा local .env तपास."
         )
+
+    history_text = ""
+
+    if chat_history:
+        recent_messages = chat_history[-12:]
+        history_lines = []
+
+        for item in recent_messages:
+            role = (
+                "User"
+                if item.get("role") == "user"
+                else "SAYUDA AI"
+            )
+
+            content = str(item.get("content", "")).strip()
+
+            if content:
+                history_lines.append(f"{role}: {content}")
+
+        history_text = "\n".join(history_lines)
 
     prompt = f"""
 You are SAYUDA AI, an intelligent and friendly personal AI assistant.
@@ -191,15 +210,19 @@ Your instructions:
 6. Give useful examples when needed.
 7. Be friendly, natural and conversational.
 8. Never pretend to know something you do not know.
+9. Use the recent conversation to understand follow-up questions.
+10. Do not claim to remember details that are not in the conversation.
 
-User question:
+Recent conversation:
+{history_text if history_text else "No previous conversation."}
+
+Current user question:
 {question}
 """
 
     try:
         client = genai.Client(api_key=API_KEY)
 
-        # Retry temporary server errors
         for attempt in range(3):
             try:
                 response = client.models.generate_content(
@@ -264,7 +287,7 @@ User question:
 
 # ---------------- COMMAND DETECTION ----------------
 
-def parse_and_execute(command):
+def parse_and_execute(command, chat_history=None):
 
     raw = command.strip()
     low = raw.lower()
@@ -394,8 +417,8 @@ def parse_and_execute(command):
 
         return "कुठलं task add करायचं ते सांग."
 
-    # General AI answer
-    return ask_gemini(raw)
+    # General AI answer with conversation memory
+    return ask_gemini(raw, chat_history=chat_history)
 
 
 # ---------------- INITIALIZE DATABASE ----------------
