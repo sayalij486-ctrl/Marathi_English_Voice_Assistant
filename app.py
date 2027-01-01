@@ -1,7 +1,7 @@
 
 import streamlit as st
-import streamlit.components.v1 as components
 import html
+import os
 
 from assistant_core import (
     init_db,
@@ -20,9 +20,9 @@ from assistant_core import (
 from voice_engine import transcribe_audio, speak_text
 
 
-# ==================================================
+# ==========================================
 # PAGE CONFIGURATION
-# ==================================================
+# ==========================================
 
 st.set_page_config(
     page_title="SAYUDA AI | Personal Assistant",
@@ -34,19 +34,17 @@ st.set_page_config(
 init_db()
 
 
-# ==================================================
+# ==========================================
 # SESSION STATE
-# ==================================================
+# ==========================================
 
 defaults = {
     "chat_history": [],
     "latest_turn": None,
     "latest_response": "",
-    "voice_language": "Marathi",
-    "active_page": "AI Chat",
+    "nav_page": "Home",
     "voice_widget_version": 0,
-    "voice_error": None,
-    "scroll_latest": False
+    "voice_error": None
 }
 
 for key, value in defaults.items():
@@ -54,261 +52,26 @@ for key, value in defaults.items():
         st.session_state[key] = value
 
 
-# ==================================================
-# PREMIUM BLACK & GOLD DESIGN
-# ==================================================
+# ==========================================
+# NAVIGATION
+# ==========================================
 
-st.markdown("""
-<style>
-
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
-
-:root {
-    --gold: #D4AF37;
-    --light-gold: #F5D76E;
-    --black: #080808;
-    --panel: #151515;
-}
-
-html, body, [class*="css"] {
-    font-family: 'DM Sans', sans-serif;
-}
-
-.stApp {
-    background:
-        radial-gradient(ellipse at 80% 0%, #251D0C 0%, transparent 38%),
-        #080808;
-    color: #F5F5F5;
-}
-
-/* FIXED TOP SPACING */
-
-.main .block-container {
-    max-width: 1150px;
-    padding-top: 3.5rem !important;
-    padding-bottom: 5rem !important;
-    overflow: visible !important;
-}
-
-[data-testid="stSidebar"] {
-    background: #101010;
-    border-right: 1px solid #342A16;
-}
-
-[data-testid="stSidebar"] * {
-    color: #EEEEEE;
-}
-
-.brand {
-    font-size: 28px;
-    font-weight: 800;
-    letter-spacing: -1px;
-}
-
-.brand span {
-    color: var(--gold);
-}
-
-.brand-sub {
-    font-size: 10px;
-    color: #A98A39;
-    letter-spacing: 3px;
-    margin-top: 4px;
-}
-
-.logo-caption {
-    text-align: center;
-    color: #D4AF37;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    margin: 8px 0 18px;
-}
-
-/* MAIN HEADING FIX */
-
-.main-brand {
-    display: block;
-    font-size: 36px;
-    font-weight: 800;
-    color: #F5D76E;
-    letter-spacing: 1px;
-    line-height: 1.5;
-    padding-top: 8px;
-    padding-bottom: 5px;
-    overflow: visible;
-    white-space: normal;
-}
-
-.main-brand span {
-    color: white;
-}
-
-.top-header {
-    display: block;
-    width: 100%;
-    border-bottom: 1px solid #302719;
-    padding-top: 10px;
-    padding-bottom: 18px;
-    margin-bottom: 28px;
-    overflow: visible;
-}
-
-.ready-status {
-    display: inline-block;
-    border: 1px solid #655020;
-    color: #F5D76E;
-    background: #211B0D;
-    border-radius: 30px;
-    padding: 8px 14px;
-    font-size: 11px;
-    letter-spacing: 1px;
-}
-
-.section-heading {
-    color: #E9CC70;
-    font-size: 17px;
-    font-weight: 800;
-    margin-bottom: 13px;
-}
-
-.latest-heading {
-    color: #F5D76E;
-    font-size: 18px;
-    font-weight: 800;
-    margin-top: 20px;
-    margin-bottom: 15px;
-}
-
-.question-card {
-    background: #1B1B1B;
-    border: 1px solid #51421E;
-    border-radius: 14px;
-    padding: 17px;
-    margin-bottom: 12px;
-}
-
-.answer-card {
-    background: linear-gradient(145deg, #17150F, #111111);
-    border: 1px solid #80652C;
-    border-radius: 14px;
-    padding: 18px;
-    margin-bottom: 20px;
-}
-
-.user-label {
-    color: #E7C75D;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 1.5px;
-    margin-bottom: 9px;
-}
-
-.ai-label {
-    color: #F5D76E;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 1.5px;
-    margin-bottom: 9px;
-}
-
-.chat-text {
-    color: #F3F3F3;
-    font-size: 15px;
-    line-height: 1.8;
-    overflow-wrap: anywhere;
-}
-
-.suggestion {
-    background: #17140E;
-    border: 1px solid #51421E;
-    border-radius: 14px;
-    padding: 17px;
-    min-height: 105px;
-}
-
-.suggestion-title {
-    color: #F5D76E;
-    font-weight: 700;
-    font-size: 14px;
-}
-
-.suggestion-desc {
-    color: #AAAAAA;
-    font-size: 12px;
-    margin-top: 8px;
-}
-
-[data-testid="stChatInput"] {
-    background: #22201B !important;
-    border: 1px solid #80652C !important;
-    border-radius: 16px !important;
-}
-
-[data-testid="stChatInput"] textarea {
-    color: white !important;
-}
-
-[data-testid="stChatInput"] textarea::placeholder {
-    color: #AAAAAA !important;
-}
-
-[data-testid="stChatInput"] button {
-    color: #F5D76E !important;
-}
-
-div.stButton > button,
-div.stFormSubmitButton > button {
-    background: linear-gradient(110deg, #A98220, #F0D36B);
-    color: #111111 !important;
-    border: none;
-    border-radius: 11px;
-    font-weight: 800;
-    min-height: 42px;
-}
-
-div.stButton > button:hover {
-    box-shadow: 0 0 18px #D4AF3750;
-}
-
-.stTextInput input,
-.stTextArea textarea,
-.stNumberInput input,
-.stDateInput input,
-.stSelectbox div[data-baseweb="select"] {
-    background: #171717 !important;
-    color: white !important;
-    border: 1px solid #4C3D1D !important;
-    border-radius: 10px !important;
-}
-
-.stTextInput label,
-.stTextArea label,
-.stNumberInput label,
-.stDateInput label,
-.stSelectbox label {
-    color: #D9C477 !important;
-}
-
-.footer {
-    color: #8C7842;
-    text-align: center;
-    font-size: 10px;
-    letter-spacing: 2px;
-    padding: 25px 0;
-}
-
-hr {
-    border-color: #302719 !important;
-}
-
-</style>
-""", unsafe_allow_html=True)
+def go_to_page(page):
+    st.session_state.nav_page = page
 
 
-# ==================================================
+def new_chat():
+    st.session_state.chat_history = []
+    st.session_state.latest_turn = None
+    st.session_state.latest_response = ""
+    st.session_state.voice_error = None
+    st.session_state.voice_widget_version += 1
+    st.session_state.nav_page = "AI Chat"
+
+
+# ==========================================
 # MESSAGE PROCESSING
-# ==================================================
+# ==========================================
 
 def process_message(message):
 
@@ -319,6 +82,7 @@ def process_message(message):
 
     try:
         with st.spinner("SAYUDA is thinking..."):
+
             answer = parse_and_execute(
                 message,
                 chat_history=st.session_state.chat_history
@@ -349,34 +113,140 @@ def process_message(message):
     }
 
     st.session_state.latest_response = answer
-    st.session_state.scroll_latest = True
 
 
-# ==================================================
+# ==========================================
+# PREMIUM BLACK AND GOLD THEME
+# ==========================================
+
+st.markdown("""
+<style>
+
+.stApp {
+    background:
+        radial-gradient(
+            circle at top right,
+            #251D0C 0%,
+            #080808 42%
+        );
+    color: #F5F5F5;
+}
+
+[data-testid="stSidebar"] {
+    background-color: #101010;
+    border-right: 1px solid #40331A;
+}
+
+[data-testid="stSidebar"] * {
+    color: #F5F5F5;
+}
+
+h1, h2, h3 {
+    color: #F5D76E !important;
+}
+
+.stCaption {
+    color: #AFAFAF;
+}
+
+div.stButton > button,
+div.stFormSubmitButton > button {
+    background: linear-gradient(
+        110deg,
+        #A98220,
+        #F5D76E
+    );
+    color: #111111 !important;
+    border: none;
+    border-radius: 11px;
+    font-weight: 800;
+    min-height: 43px;
+}
+
+div.stButton > button:hover {
+    border: 1px solid #F5D76E;
+    box-shadow: 0 0 15px #D4AF3740;
+}
+
+div[data-testid="stMetric"] {
+    background-color: #17140E;
+    border: 1px solid #51421E;
+    padding: 18px;
+    border-radius: 14px;
+}
+
+div[data-testid="stMetricLabel"] {
+    color: #D4AF37;
+}
+
+div[data-testid="stMetricValue"] {
+    color: #F5D76E;
+}
+
+div[data-testid="stExpander"] {
+    background-color: #151515;
+    border: 1px solid #51421E;
+    border-radius: 12px;
+}
+
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    background-color: #14120E;
+    border-color: #51421E;
+    border-radius: 14px;
+}
+
+.stTextInput input,
+.stTextArea textarea,
+.stNumberInput input {
+    background-color: #171717;
+    color: white;
+}
+
+hr {
+    border-color: #40331A;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
+
+# ==========================================
 # SIDEBAR
-# ==================================================
+# ==========================================
 
 with st.sidebar:
 
-    st.image(
-        "sayuda_logo.png",
-        use_container_width=True
+    logo_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "sayuda_logo.png"
     )
 
-    st.markdown("""
-    <div class="logo-caption">
-        PREMIUM PERSONAL AI
-    </div>
-    """, unsafe_allow_html=True)
+    if os.path.exists(logo_path):
+        st.image(
+            logo_path,
+            use_container_width=True
+        )
+    else:
+        st.title("✦ SAYUDA AI")
+
+    st.caption("✦ PREMIUM PERSONAL AI")
 
     st.divider()
 
-    st.markdown("### WORKSPACE")
+    st.subheader("WORKSPACE")
+
+    pages = [
+        "Home",
+        "AI Chat",
+        "Tasks",
+        "Notes",
+        "Expenses"
+    ]
 
     selected_page = st.radio(
         "Navigation",
-        ["AI Chat", "Tasks", "Notes", "Expenses"],
-        key="active_page",
+        pages,
+        key="nav_page",
         label_visibility="collapsed"
     )
 
@@ -384,206 +254,274 @@ with st.sidebar:
 
     summary = get_summary()
 
-    st.markdown("### YOUR ACTIVITY")
+    st.subheader("YOUR ACTIVITY")
 
-    st.write(f"✓ Pending Tasks: **{summary['open_tasks']}**")
-    st.write(f"▤ Saved Notes: **{summary['notes']}**")
-    st.write(f"₹ Expenses: **₹{summary['expenses']:.0f}**")
+    st.write(
+        f"✓ Pending Tasks: **{summary['open_tasks']}**"
+    )
+
+    st.write(
+        f"▤ Saved Notes: **{summary['notes']}**"
+    )
+
+    st.write(
+        f"₹ Expenses: **₹{summary['expenses']:.0f}**"
+    )
 
     st.divider()
 
-    st.markdown("### VOICE SETTINGS")
-
-    st.session_state.voice_language = st.selectbox(
-        "Voice language",
-        ["Marathi", "English", "Hindi"],
-        index=["Marathi", "English", "Hindi"].index(
-            st.session_state.voice_language
-        )
+    st.button(
+        "＋ NEW CHAT",
+        use_container_width=True,
+        on_click=new_chat
     )
 
-    if st.button("＋ NEW CHAT", use_container_width=True):
+    st.divider()
 
-        st.session_state.chat_history = []
-        st.session_state.latest_turn = None
-        st.session_state.latest_response = ""
-        st.session_state.voice_error = None
-        st.session_state.scroll_latest = False
-        st.session_state.voice_widget_version += 1
-
-        st.rerun()
-
-    st.markdown("""
-    <div style="padding-top:35px;text-align:center;
-                color:#806B38;font-size:10px">
-        SAYUDA AI<br>
-        PREMIUM BLACK & GOLD
-    </div>
-    """, unsafe_allow_html=True)
+    st.caption("SAYUDA AI")
+    st.caption("SPEAK • LEARN • WORK • GROW")
 
 
-# ==================================================
+# ==========================================
 # MAIN HEADER
-# ==================================================
+# ==========================================
 
-left, right = st.columns([4, 1])
+st.title("✦ SAYUDA AI")
 
-with left:
+st.caption("YOUR INTELLIGENT PERSONAL ASSISTANT")
 
-    st.markdown("""
-    <div class="top-header">
-        <div class="main-brand">
-            ✦ SAYUDA AI
-        </div>
-        <div style="color:#999;font-size:12px">
-            Your intelligent personal assistant
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-with right:
-
-    st.markdown("""
-    <div style="text-align:right;padding-top:22px">
-        <span class="ready-status">● READY</span>
-    </div>
-    """, unsafe_allow_html=True)
+st.divider()
 
 
-# ==================================================
-# AI CHAT PAGE
-# ==================================================
+# ==========================================
+# HOME DASHBOARD
+# ==========================================
 
-if selected_page == "AI Chat":
+if selected_page == "Home":
 
-    if not st.session_state.latest_turn:
+    st.caption("✦ YOUR PERSONAL AI WORKSPACE")
 
-        st.markdown("""
-        <div style="text-align:center;padding:35px 10px">
-            <div style="font-size:38px;color:#D4AF37">✦</div>
-            <h1 style="color:white;font-size:42px">
-                How can I help <span style="color:#D4AF37">you?</span>
-            </h1>
-            <p style="color:#999">
-                Speak or type anything. SAYUDA is ready to help.
-            </p>
-        </div>
-        """, unsafe_allow_html=True)
+    st.title("Welcome to SAYUDA AI")
 
-        c1, c2, c3 = st.columns(3)
-
-        with c1:
-            st.markdown("""
-            <div class="suggestion">
-                <div class="suggestion-title">✦ Ask Anything</div>
-                <div class="suggestion-desc">
-                    Ask questions and explore ideas.
-                </div>
-            </div>
-            """, unsafe_allow_html=True)
-
-        with c2:
-            st.markdown("""
-            <div class="suggestion">
-                <div class="suggestion-title">✓ Manage Tasks</div>
-                <div class="suggestion-desc">
-                    Organize your daily activities.
-                </div>
-            </div>
-            """, unsafe_allow_html=True)
-
-        with c3:
-            st.markdown("""
-            <div class="suggestion">
-                <div class="suggestion-title">▤ Smart Notes</div>
-                <div class="suggestion-desc">
-                    Save important thoughts and notes.
-                </div>
-            </div>
-            """, unsafe_allow_html=True)
-
-    st.markdown(
-        '<div class="section-heading">🎙 Voice Assistant</div>',
-        unsafe_allow_html=True
+    st.subheader(
+        "One assistant. Endless possibilities."
     )
 
-    language_codes = {
-        "Marathi": "mr-IN",
-        "English": "en-IN",
-        "Hindi": "hi-IN"
-    }
+    st.write(
+        "Your smart companion to speak, learn, "
+        "organize and grow every day."
+    )
+
+    st.divider()
+
+    st.subheader("Explore Your Workspace")
+
+    col1, col2 = st.columns(2, gap="large")
+
+    with col1:
+
+        with st.container(border=True):
+
+            st.subheader("✦ AI Intelligence")
+
+            st.write(
+                "Ask questions, explore ideas and "
+                "get intelligent answers."
+            )
+
+            st.button(
+                "OPEN AI CHAT →",
+                key="home_chat",
+                use_container_width=True,
+                on_click=go_to_page,
+                args=("AI Chat",)
+            )
+
+        with st.container(border=True):
+
+            st.subheader("▤ Smart Notes")
+
+            st.write(
+                "Keep your important ideas and "
+                "information organized."
+            )
+
+            st.button(
+                "OPEN NOTES →",
+                key="home_notes",
+                use_container_width=True,
+                on_click=go_to_page,
+                args=("Notes",)
+            )
+
+    with col2:
+
+        with st.container(border=True):
+
+            st.subheader("✓ Task Manager")
+
+            st.write(
+                "Plan your daily work and track "
+                "your completed activities."
+            )
+
+            st.button(
+                "OPEN TASKS →",
+                key="home_tasks",
+                use_container_width=True,
+                on_click=go_to_page,
+                args=("Tasks",)
+            )
+
+        with st.container(border=True):
+
+            st.subheader("₹ Expense Tracker")
+
+            st.write(
+                "Record your spending and monitor "
+                "your expenses."
+            )
+
+            st.button(
+                "OPEN EXPENSES →",
+                key="home_expenses",
+                use_container_width=True,
+                on_click=go_to_page,
+                args=("Expenses",)
+            )
+
+    st.divider()
+
+    st.subheader("Your Activity Overview")
+
+    a, b, c = st.columns(3)
+
+    with a:
+        st.metric(
+            "Pending Tasks",
+            summary["open_tasks"]
+        )
+
+    with b:
+        st.metric(
+            "Saved Notes",
+            summary["notes"]
+        )
+
+    with c:
+        st.metric(
+            "Total Expenses",
+            f"₹{summary['expenses']:.0f}"
+        )
+
+    st.button(
+        "✦ START YOUR AI EXPERIENCE",
+        key="home_start",
+        use_container_width=True,
+        on_click=go_to_page,
+        args=("AI Chat",)
+    )
+
+
+# ==========================================
+# AI CHAT PAGE
+# ==========================================
+
+elif selected_page == "AI Chat":
+
+    st.title("✦ AI Chat")
+
+    st.write(
+        "Ask anything in Marathi, English or Hindi. "
+        "SAYUDA will reply in the same language."
+    )
+
+    st.divider()
+
+    st.subheader("🎙 Voice Assistant")
 
     try:
 
         from streamlit_mic_recorder import mic_recorder
 
-        voice_key = (
-            f"sayuda_mic_{st.session_state.voice_widget_version}"
-        )
-
         audio = mic_recorder(
-            start_prompt="🎙 Start Speaking",
-            stop_prompt="⏹ Stop Recording",
-            key=voice_key,
+            start_prompt="🎙 START SPEAKING",
+            stop_prompt="⏹ STOP RECORDING",
+            key=(
+                f"sayuda_mic_"
+                f"{st.session_state.voice_widget_version}"
+            ),
             use_container_width=True
         )
 
         if audio and audio.get("bytes"):
 
-            st.caption(
-                "Recording received. Press send to get your answer."
-            )
+            st.success("Recording received!")
 
             if st.button(
                 "✦ SEND VOICE MESSAGE",
-                key=f"send_voice_{st.session_state.voice_widget_version}",
+                key=(
+                    f"send_voice_"
+                    f"{st.session_state.voice_widget_version}"
+                ),
                 use_container_width=True
             ):
 
-                recognized = None
-                error = None
-
                 try:
 
-                    with st.spinner("Understanding your voice..."):
+                    with st.spinner(
+                        "Understanding your voice..."
+                    ):
 
-                        recognized, error = transcribe_audio(
+                        result = transcribe_audio(
                             audio["bytes"],
-                            language_codes[
-                                st.session_state.voice_language
-                            ]
+                            "auto"
                         )
 
-                    if error:
-                        st.session_state.voice_error = str(error)
+                    # Supports string or tuple return values
+                    if isinstance(result, tuple):
 
-                    elif recognized and recognized.strip():
-                        process_message(recognized)
+                        recognized = result[0]
+                        error = result[1] if len(result) > 1 else None
 
                     else:
+
+                        recognized = result
+                        error = None
+
+                    if error:
+
+                        st.session_state.voice_error = str(error)
+
+                    elif recognized and str(recognized).strip():
+
+                        process_message(str(recognized))
+
+                    else:
+
                         st.session_state.voice_error = (
-                            "आवाज ओळखता आला नाही. पुन्हा प्रयत्न कर."
+                            "Voice not recognized. Please try again."
                         )
 
                 except Exception as exc:
+
                     st.session_state.voice_error = str(exc)
 
                 st.session_state.voice_widget_version += 1
                 st.rerun()
 
     except Exception as exc:
+
         st.error(f"Microphone unavailable: {exc}")
 
     if st.session_state.voice_error:
+
         st.error(st.session_state.voice_error)
         st.session_state.voice_error = None
 
-    st.markdown(
-        '<div id="latest-conversation" class="latest-heading">'
-        '✦ Latest Conversation'
-        '</div>',
-        unsafe_allow_html=True
-    )
+    st.divider()
+
+    st.subheader("✦ Latest Conversation")
 
     if st.session_state.latest_turn:
 
@@ -591,48 +529,15 @@ if selected_page == "AI Chat":
 
         with st.container(border=True):
 
-            st.markdown("""
-            <div class="user-label">● YOU ASKED</div>
-            """, unsafe_allow_html=True)
+            st.markdown("**● YOU ASKED**")
 
-            st.markdown(
-                f'<div class="chat-text">'
-                f'{html.escape(latest["question"])}</div>',
-                unsafe_allow_html=True
-            )
+            st.write(latest["question"])
 
-            st.markdown("<br>", unsafe_allow_html=True)
+            st.divider()
 
-            st.markdown("""
-            <div class="ai-label">✦ SAYUDA AI</div>
-            """, unsafe_allow_html=True)
+            st.markdown("**✦ SAYUDA AI**")
 
             st.markdown(latest["answer"])
-
-        if st.session_state.scroll_latest:
-
-            components.html(
-                """
-                <script>
-                setTimeout(function() {
-                    const doc = window.parent.document;
-                    const target = doc.getElementById(
-                        'latest-conversation'
-                    );
-
-                    if (target) {
-                        target.scrollIntoView({
-                            behavior: 'smooth',
-                            block: 'center'
-                        });
-                    }
-                }, 400);
-                </script>
-                """,
-                height=0
-            )
-
-            st.session_state.scroll_latest = False
 
         with st.expander("🔊 Listen to SAYUDA's answer"):
 
@@ -641,21 +546,22 @@ if selected_page == "AI Chat":
                 key="play_latest_response"
             ):
 
-                speak_text(
-                    st.session_state.latest_response,
-                    st.session_state.voice_language
-                )
+                try:
+
+                    speak_text(
+                        st.session_state.latest_response,
+                        "auto"
+                    )
+
+                except Exception as exc:
+
+                    st.error(f"Voice playback error: {exc}")
 
     else:
 
-        with st.container(border=True):
-
-            st.markdown(
-                '<div style="color:#999;padding:25px;text-align:center">'
-                'Your latest question and answer will appear here.'
-                '</div>',
-                unsafe_allow_html=True
-            )
+        st.info(
+            "Your latest question and answer will appear here."
+        )
 
     previous_messages = st.session_state.chat_history[:-2]
 
@@ -666,180 +572,248 @@ if selected_page == "AI Chat":
             for message in previous_messages:
 
                 if message["role"] == "user":
+
                     st.markdown("**YOU**")
                     st.write(message["content"])
 
                 else:
+
                     st.markdown("**SAYUDA AI**")
                     st.markdown(message["content"])
 
                 st.divider()
 
     typed_message = st.chat_input(
-        "Message SAYUDA... Ask me anything",
-        key="sayuda_message_input"
+        "Message SAYUDA... Ask me anything"
     )
 
     if typed_message:
+
         process_message(typed_message)
         st.rerun()
 
 
-# ==================================================
-# TASKS PAGE
-# ==================================================
+# ==========================================
+# TASK MANAGER
+# ==========================================
 
 elif selected_page == "Tasks":
 
-    st.markdown("## ✓ Task Manager")
-    st.caption("Organize your work and stay productive.")
+    st.title("✓ Task Manager")
 
-    with st.form("new_task_form", clear_on_submit=True):
-
-        task_title = st.text_input(
-            "Task name",
-            placeholder="What do you need to do?"
-        )
-
-        due_date = st.date_input("Due date")
-
-        submit_task = st.form_submit_button(
-            "＋ CREATE TASK",
-            use_container_width=True
-        )
-
-        if submit_task and task_title.strip():
-
-            add_task(task_title.strip(), str(due_date))
-
-            st.success("Task created successfully!")
-            st.rerun()
+    st.caption(
+        "Plan your work. Complete your goals."
+    )
 
     st.divider()
 
-    for task in list_tasks():
+    with st.container(border=True):
 
-        with st.container(border=True):
+        st.subheader("Create a New Task")
 
-            st.markdown(f"**{html.escape(task['title'])}**")
+        with st.form(
+            "new_task_form",
+            clear_on_submit=True
+        ):
 
-            st.caption(
-                f"Due date: {task['due_date'] or 'Not specified'}"
+            task_title = st.text_input(
+                "Task name",
+                placeholder="What do you need to do?"
             )
 
-            a, b = st.columns(2)
+            due_date = st.date_input("Due date")
 
-            if not task["done"]:
+            submit_task = st.form_submit_button(
+                "＋ CREATE TASK",
+                use_container_width=True
+            )
 
-                if a.button(
-                    "✓ Complete",
-                    key=f"complete_{task['id']}"
-                ):
+            if submit_task and task_title.strip():
 
-                    complete_task(task["id"])
-                    st.rerun()
+                add_task(
+                    task_title.strip(),
+                    str(due_date)
+                )
 
-            else:
-                a.success("Completed")
-
-            if b.button(
-                "Delete",
-                key=f"delete_{task['id']}"
-            ):
-
-                delete_task(task["id"])
+                st.success("Task created successfully!")
                 st.rerun()
 
+    st.divider()
 
-# ==================================================
-# NOTES PAGE
-# ==================================================
+    st.subheader("Your Tasks")
+
+    tasks = list_tasks()
+
+    if tasks:
+
+        for task in tasks:
+
+            with st.container(border=True):
+
+                st.markdown(
+                    f"### {html.escape(task['title'])}"
+                )
+
+                st.caption(
+                    f"Due date: "
+                    f"{task['due_date'] or 'Not specified'}"
+                )
+
+                a, b = st.columns(2)
+
+                if not task["done"]:
+
+                    if a.button(
+                        "✓ COMPLETE",
+                        key=f"complete_{task['id']}"
+                    ):
+
+                        complete_task(task["id"])
+                        st.rerun()
+
+                else:
+
+                    a.success("Completed")
+
+                if b.button(
+                    "DELETE",
+                    key=f"delete_{task['id']}"
+                ):
+
+                    delete_task(task["id"])
+                    st.rerun()
+
+    else:
+
+        st.info("No tasks yet. Create your first task!")
+
+
+# ==========================================
+# SMART NOTES
+# ==========================================
 
 elif selected_page == "Notes":
 
-    st.markdown("## ▤ Smart Notes")
-    st.caption("Your ideas, safely stored in your workspace.")
+    st.title("▤ Smart Notes")
 
-    with st.form("new_note_form", clear_on_submit=True):
-
-        note_content = st.text_area(
-            "Write your note",
-            placeholder="Start writing..."
-        )
-
-        save_note = st.form_submit_button(
-            "＋ SAVE NOTE",
-            use_container_width=True
-        )
-
-        if save_note and note_content.strip():
-
-            add_note(note_content.strip())
-
-            st.success("Your note has been saved!")
-            st.rerun()
+    st.caption(
+        "Capture your thoughts and keep them organized."
+    )
 
     st.divider()
 
-    for note in list_notes():
+    with st.container(border=True):
 
-        with st.container(border=True):
+        st.subheader("Create a New Note")
 
-            st.markdown(note["content"])
-            st.caption(note["created_at"])
+        with st.form(
+            "new_note_form",
+            clear_on_submit=True
+        ):
+
+            note_content = st.text_area(
+                "Write your note",
+                placeholder="Start writing your ideas here...",
+                height=150
+            )
+
+            save_note = st.form_submit_button(
+                "＋ SAVE NOTE",
+                use_container_width=True
+            )
+
+            if save_note and note_content.strip():
+
+                add_note(note_content.strip())
+
+                st.success("Your note has been saved!")
+                st.rerun()
+
+    st.divider()
+
+    st.subheader("Saved Notes")
+
+    notes = list_notes()
+
+    if notes:
+
+        for note in notes:
+
+            with st.container(border=True):
+
+                st.markdown(note["content"])
+                st.caption(note["created_at"])
+
+    else:
+
+        st.info("No notes saved yet.")
 
 
-# ==================================================
-# EXPENSES PAGE
-# ==================================================
+# ==========================================
+# EXPENSE TRACKER
+# ==========================================
 
 elif selected_page == "Expenses":
 
-    st.markdown("## ₹ Expense Tracker")
-    st.caption("Track your spending in one place.")
+    st.title("₹ Expense Tracker")
 
-    with st.form("new_expense_form", clear_on_submit=True):
-
-        amount = st.number_input(
-            "Amount (₹)",
-            min_value=1.0,
-            step=10.0
-        )
-
-        category = st.selectbox(
-            "Category",
-            [
-                "Food",
-                "Travel",
-                "Shopping",
-                "Bills",
-                "Education",
-                "Other"
-            ]
-        )
-
-        description = st.text_input(
-            "Description",
-            placeholder="What did you spend on?"
-        )
-
-        save_expense = st.form_submit_button(
-            "＋ SAVE EXPENSE",
-            use_container_width=True
-        )
-
-        if save_expense:
-
-            add_expense(
-                amount,
-                category,
-                description or category
-            )
-
-            st.success("Expense saved!")
-            st.rerun()
+    st.caption(
+        "Understand your spending and manage your money."
+    )
 
     st.divider()
+
+    with st.container(border=True):
+
+        st.subheader("Add New Expense")
+
+        with st.form(
+            "new_expense_form",
+            clear_on_submit=True
+        ):
+
+            amount = st.number_input(
+                "Amount (₹)",
+                min_value=1.0,
+                step=10.0
+            )
+
+            category = st.selectbox(
+                "Category",
+                [
+                    "Food",
+                    "Travel",
+                    "Shopping",
+                    "Bills",
+                    "Education",
+                    "Other"
+                ]
+            )
+
+            description = st.text_input(
+                "Description",
+                placeholder="What did you spend on?"
+            )
+
+            save_expense = st.form_submit_button(
+                "＋ SAVE EXPENSE",
+                use_container_width=True
+            )
+
+            if save_expense:
+
+                add_expense(
+                    amount,
+                    category,
+                    description or category
+                )
+
+                st.success("Expense saved!")
+                st.rerun()
+
+    st.divider()
+
+    st.subheader("Expense History")
 
     expenses = list_expenses()
 
@@ -860,15 +834,16 @@ elif selected_page == "Expenses":
         )
 
     else:
+
         st.info("No expenses recorded yet.")
 
 
-# ==================================================
+# ==========================================
 # FOOTER
-# ==================================================
+# ==========================================
 
-st.markdown("""
-<div class="footer">
-    ✦ SAYUDA AI &nbsp; | &nbsp; PREMIUM BLACK & GOLD
-</div>
-""", unsafe_allow_html=True)
+st.divider()
+
+st.caption(
+    "✦ SAYUDA AI  |  SPEAK • LEARN • WORK • GROW"
+)
